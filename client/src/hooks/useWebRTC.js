@@ -184,10 +184,10 @@ export function useWebRTC(socket, isMatched, onAddSystemMessage) {
           }
           cleanupConnection();
         } else if (signalData.type === 'voice_accepted') {
-          // Partner accepted! Log to chat and establish P2P WebRTC
+          // Partner accepted! The caller (who requested) initiates the offer
           setIsCalling(false);
           if (onAddSystemMessage) {
-            onAddSystemMessage('🎙️ Stranger has accepted voice chat. P2P call connected!');
+            onAddSystemMessage('🎙️ Stranger has accepted voice chat. Connecting P2P...');
           }
           const pc = await createPeerConnection();
           const offer = await pc.createOffer();
@@ -205,6 +205,14 @@ export function useWebRTC(socket, isMatched, onAddSystemMessage) {
           if (!pc) {
             pc = await createPeerConnection();
           }
+
+          // If pc is already in a state other than stable, handle renegotiation or reset
+          if (pc.signalingState !== 'stable') {
+            await Promise.all([
+              pc.setLocalDescription({ type: 'rollback' }).catch(() => {}),
+            ]);
+          }
+
           const sdpInit = typeof signalData.offer.type === 'string'
             ? signalData.offer
             : { type: 'offer', sdp: signalData.offer.sdp || signalData.offer };
@@ -227,16 +235,18 @@ export function useWebRTC(socket, isMatched, onAddSystemMessage) {
           });
           setIsVoiceActive(true);
         } else if (signalData.type === 'answer' && signalData.answer) {
-          if (peerConnectionRef.current) {
+          const pc = peerConnectionRef.current;
+          // Only set remote answer if we actually sent an offer (have-local-offer)
+          if (pc && pc.signalingState === 'have-local-offer') {
             const sdpInit = typeof signalData.answer.type === 'string'
               ? signalData.answer
               : { type: 'answer', sdp: signalData.answer.sdp || signalData.answer };
 
-            await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(sdpInit));
+            await pc.setRemoteDescription(new RTCSessionDescription(sdpInit));
             
             while (pendingIceCandidatesRef.current.length > 0) {
               const cand = pendingIceCandidatesRef.current.shift();
-              await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+              await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
             }
           }
         } else if (signalData.type === 'candidate' && signalData.candidate) {
@@ -301,8 +311,10 @@ export function useWebRTC(socket, isMatched, onAddSystemMessage) {
     try {
       setVoiceError(null);
       setIncomingCall(false);
+      // Initialize receiver peer connection eagerly with local audio track
+      await createPeerConnection();
       if (onAddSystemMessage) {
-        onAddSystemMessage('🎙️ You accepted the voice chat request. P2P call connected!');
+        onAddSystemMessage('🎙️ You accepted the voice chat request.');
       }
       if (socket) {
         socket.emit('webrtc_signal', { type: 'voice_accepted' });
