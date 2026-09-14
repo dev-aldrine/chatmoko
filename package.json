@@ -1,0 +1,17 @@
+{
+  "name": "chatmoko-root",
+  "version": "1.0.0",
+  "description": "Anonymous Random Match Chat Application with Neo-brutalist UI",
+  "private": true,
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"magenta,cyan\" \"npm run dev:server\" \"npm run dev:client\"",
+    "build": "npm --prefix client run build",
+    "start": "npm run build && node server/src/index.js",
+    "test": "npm --prefix client run test && npm --prefix server run test"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
