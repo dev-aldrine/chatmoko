@@ -150,6 +150,17 @@ export class Matchmaker {
   }
 
   /**
+   * Get active session object for socket
+   * @param {string} socketId 
+   * @returns {{ partnerId?: string } | null}
+   */
+  getSession(socketId) {
+    const partnerId = this.activePairs.get(socketId);
+    if (!partnerId) return null;
+    return { partnerId };
+  }
+
+  /**
    * Return stats for monitoring.
    */
   getStats() {
