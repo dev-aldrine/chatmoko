@@ -118,12 +118,11 @@ io.on('connection', (socket) => {
   });
 
   // 4. WebRTC Signaling Relay (SDP Offer/Answer, ICE Candidates, Voice Invitations)
-  socket.on('webrtc_signal', ({ signal, type }) => {
+  socket.on('webrtc_signal', (data) => {
     const session = matchmaker.getSession(socket.id);
     if (session && session.partnerId) {
       socket.to(session.partnerId).emit('webrtc_signal', {
-        signal,
-        type,
+        ...data,
         from: socket.id
       });
     }

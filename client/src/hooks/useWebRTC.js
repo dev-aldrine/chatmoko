@@ -192,14 +192,24 @@ export function useWebRTC(socket, isMatched, onAddSystemMessage) {
           const pc = await createPeerConnection();
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
-          socket.emit('webrtc_signal', { type: 'offer', offer });
+          socket.emit('webrtc_signal', {
+            type: 'offer',
+            offer: {
+              type: offer.type,
+              sdp: offer.sdp
+            }
+          });
           setIsVoiceActive(true);
-        } else if (signalData.type === 'offer') {
+        } else if (signalData.type === 'offer' && signalData.offer) {
           let pc = peerConnectionRef.current;
           if (!pc) {
             pc = await createPeerConnection();
           }
-          await pc.setRemoteDescription(new RTCSessionDescription(signalData.offer));
+          const sdpInit = typeof signalData.offer.type === 'string'
+            ? signalData.offer
+            : { type: 'offer', sdp: signalData.offer.sdp || signalData.offer };
+
+          await pc.setRemoteDescription(new RTCSessionDescription(sdpInit));
           
           while (pendingIceCandidatesRef.current.length > 0) {
             const cand = pendingIceCandidatesRef.current.shift();
@@ -208,11 +218,21 @@ export function useWebRTC(socket, isMatched, onAddSystemMessage) {
 
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          socket.emit('webrtc_signal', { type: 'answer', answer });
+          socket.emit('webrtc_signal', {
+            type: 'answer',
+            answer: {
+              type: answer.type,
+              sdp: answer.sdp
+            }
+          });
           setIsVoiceActive(true);
-        } else if (signalData.type === 'answer') {
+        } else if (signalData.type === 'answer' && signalData.answer) {
           if (peerConnectionRef.current) {
-            await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(signalData.answer));
+            const sdpInit = typeof signalData.answer.type === 'string'
+              ? signalData.answer
+              : { type: 'answer', sdp: signalData.answer.sdp || signalData.answer };
+
+            await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(sdpInit));
             
             while (pendingIceCandidatesRef.current.length > 0) {
               const cand = pendingIceCandidatesRef.current.shift();
